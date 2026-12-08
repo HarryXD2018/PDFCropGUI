@@ -128,6 +128,7 @@ The first argument is the input path. It runs the automatic mode: `pdfcrop` dete
 ./run_cli.sh document.pdf -p 0        # tight box, no padding
 ./run_cli.sh document.pdf -d out/     # write into out/
 ./run_cli.sh document.pdf -f          # overwrite an existing output
+./run_cli.sh document.pdf --overwrite # crop and replace the original file
 ```
 
 ### `autocrop.py`: full options
@@ -148,11 +149,12 @@ python autocrop.py document.pdf
 | `-d, --output-dir` | Output directory, defaults to the input's directory |
 | `--suffix` | Output suffix, default `_cropped` |
 | `-f, --force` | Overwrite existing outputs |
+| `--overwrite` | Write the cropped result back over the input PDF (no copy, not reversible) |
 | `--pdfcrop` | Path to the `pdfcrop` executable |
 | `--timeout SECONDS` | Per-file timeout, default `300` |
 | `-v, --verbose` | Print `pdfcrop` output |
 
-An existing output is skipped unless `-f` is given; the script exits non-zero when any file fails or is skipped, so batch runs can check the result.
+An existing output is skipped unless `-f` is given; the script exits non-zero when any file fails or is skipped, so batch runs can check the result. With `--overwrite` the original file itself is replaced (atomically, only after the result validates) and it cannot be combined with `-o`/`-d`.
 
 ### Manual virtual environment
 

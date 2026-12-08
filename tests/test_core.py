@@ -11,6 +11,7 @@ import fitz
 
 from pdfcropper.core import (
     MM_TO_PT,
+    CropError,
     MarginsMM,
     build_pdfcrop_command,
     manual_crop,
@@ -171,9 +172,8 @@ class CropTests(unittest.TestCase):
             page.set_cropbox(page.mediabox)
             self.assertIn("OUTSIDE_SECRET", page.get_text())
 
-    @unittest.skipIf(os.name == "nt", "Executable fixture is POSIX-only")
-    def test_pdfcrop_adapter_accepts_successful_output(self) -> None:
-        fake = self.directory / "fake_pdfcrop"
+    def _make_fake_pdfcrop(self, name: str = "fake_pdfcrop") -> Path:
+        fake = self.directory / name
         fake.write_text(
             textwrap.dedent(
                 """\
@@ -203,6 +203,11 @@ class CropTests(unittest.TestCase):
             encoding="utf-8",
         )
         fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+        return fake
+
+    @unittest.skipIf(os.name == "nt", "Executable fixture is POSIX-only")
+    def test_pdfcrop_adapter_accepts_successful_output(self) -> None:
+        fake = self._make_fake_pdfcrop()
         output = self.directory / "auto.pdf"
         diagnostics = run_pdfcrop(self.source, output, MarginsMM(1, 1, 1, 1), str(fake))
         self.assertIn("completed", diagnostics)
@@ -210,6 +215,51 @@ class CropTests(unittest.TestCase):
         with fitz.open(output) as document:
             self.assertAlmostEqual(document[0].rect.width, 160, places=2)
             self.assertAlmostEqual(document[0].rect.height, 260, places=2)
+
+    @unittest.skipIf(os.name == "nt", "Executable fixture is POSIX-only")
+    def test_pdfcrop_adapter_rejects_overwriting_source_by_default(self) -> None:
+        fake = self._make_fake_pdfcrop()
+        with self.assertRaises(CropError) as context:
+            run_pdfcrop(self.source, self.source, MarginsMM(1, 1, 1, 1), str(fake))
+        self.assertIn("覆盖原始 PDF", str(context.exception))
+        self.assertEqual(validate_pdf(self.source, 2), 2)
+        with fitz.open(self.source) as document:
+            self.assertAlmostEqual(document[0].rect.width, 200, places=2)
+
+    @unittest.skipIf(os.name == "nt", "Executable fixture is POSIX-only")
+    def test_pdfcrop_adapter_overwrites_source_in_place(self) -> None:
+        fake = self._make_fake_pdfcrop()
+        original = self.source.read_bytes()
+        diagnostics = run_pdfcrop(
+            self.source, self.source, MarginsMM(1, 1, 1, 1), str(fake), in_place=True
+        )
+        self.assertIn("completed", diagnostics)
+        self.assertNotEqual(self.source.read_bytes(), original)
+        self.assertEqual(validate_pdf(self.source, 2), 2)
+        with fitz.open(self.source) as document:
+            self.assertAlmostEqual(document[0].rect.width, 160, places=2)
+            self.assertAlmostEqual(document[0].rect.height, 260, places=2)
+
+    @unittest.skipIf(os.name == "nt", "Executable fixture is POSIX-only")
+    def test_pdfcrop_adapter_keeps_source_when_in_place_fails(self) -> None:
+        fake = self.directory / "failing_pdfcrop"
+        fake.write_text(
+            textwrap.dedent(
+                """\
+                #!/usr/bin/env python3
+                import sys
+                sys.exit(3)
+                """
+            ),
+            encoding="utf-8",
+        )
+        fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+        original = self.source.read_bytes()
+        with self.assertRaises(CropError):
+            run_pdfcrop(
+                self.source, self.source, MarginsMM(1, 1, 1, 1), str(fake), in_place=True
+            )
+        self.assertEqual(self.source.read_bytes(), original)
 
 
 if __name__ == "__main__":

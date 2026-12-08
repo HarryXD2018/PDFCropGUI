@@ -177,6 +177,7 @@ def run_pdfcrop(
     *,
     password: str | None = None,
     timeout: int = 300,
+    in_place: bool = False,
 ) -> str:
     """Run pdfcrop atomically from an isolated, path-safe work directory.
 
@@ -185,13 +186,17 @@ def run_pdfcrop(
     Windows path contains backslashes and therefore enters that branch, where
     link creation may be denied. Staging the source under a simple relative
     name avoids that pdfcrop behavior and also isolates its temporary files.
+
+    The source is always staged as a copy before pdfcrop runs, so writing the
+    result back over the source is safe as long as ``in_place`` is set; the
+    atomic replace still happens only after the output validates.
     """
 
     source = Path(input_pdf).resolve()
     destination = Path(output_pdf).resolve()
     if not source.is_file():
         raise CropError(f"输入文件不存在：{source}")
-    if source == destination:
+    if source == destination and not in_place:
         raise CropError("请将输出保存为另一个文件，避免覆盖原始 PDF。")
 
     try:

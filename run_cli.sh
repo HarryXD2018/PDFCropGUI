@@ -2,7 +2,8 @@
 # Command-line automatic crop.
 # Usage: ./run_cli.sh <file.pdf> [extra autocrop.py options]
 # Defaults: 2 mm padding on all four sides, output kept beside the input
-# as <name>_cropped.pdf.
+# as <name>_cropped.pdf. Pass --overwrite to write the result back over the
+# original PDF instead of creating a copy.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"

@@ -76,6 +76,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="覆盖已存在的输出文件",
     )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="裁剪结果直接写回原始 PDF（不生成副本，不可恢复）",
+    )
     parser.add_argument("-v", "--verbose", action="store_true", help="打印 pdfcrop 输出")
 
     args = parser.parse_args(argv)
@@ -83,6 +88,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error("--output 只能用于单个输入文件，多个文件请使用 --output-dir。")
     if args.output and args.output_dir:
         parser.error("--output 与 --output-dir 不能同时使用。")
+    if args.overwrite and (args.output or args.output_dir):
+        parser.error("--overwrite 会写回原始文件，不能与 --output 或 --output-dir 同时使用。")
     return args
 
 
@@ -95,6 +102,8 @@ def resolve_margins(args: argparse.Namespace) -> MarginsMM:
 
 
 def resolve_output(source: Path, args: argparse.Namespace) -> Path:
+    if args.overwrite:
+        return source
     if args.output:
         return args.output
     directory = args.output_dir if args.output_dir else source.parent
@@ -120,13 +129,20 @@ def main(argv: list[str] | None = None) -> int:
     for source in args.inputs:
         destination = resolve_output(source, args)
         label = f"{source} -> {destination}"
-        if destination.exists() and not args.force:
+        if args.overwrite:
+            print(f"注意：将直接覆盖原文件 {source}", file=sys.stderr)
+        elif destination.exists() and not args.force:
             print(f"跳过（输出已存在，使用 -f 覆盖）：{label}", file=sys.stderr)
             failures += 1
             continue
         try:
             diagnostics = run_pdfcrop(
-                source, destination, margins, executable, timeout=args.timeout
+                source,
+                destination,
+                margins,
+                executable,
+                timeout=args.timeout,
+                in_place=args.overwrite,
             )
         except CropError as exc:
             print(f"失败：{label}\n  {exc}", file=sys.stderr)

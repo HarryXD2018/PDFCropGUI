@@ -133,6 +133,7 @@ pip install -i https://pypi.corp.kuaishou.com/kuaishou/prod \
 ./run_cli.sh 文档.pdf -p 0        # 紧贴内容，不留白
 ./run_cli.sh 文档.pdf -d out/     # 输出到 out/
 ./run_cli.sh 文档.pdf -f          # 覆盖已存在的输出
+./run_cli.sh 文档.pdf --overwrite # 直接裁剪并覆盖原文件
 ```
 
 ### `autocrop.py`：完整参数
@@ -153,11 +154,12 @@ python autocrop.py 文档.pdf
 | `-d, --output-dir` | 输出目录，默认与输入同目录 |
 | `--suffix` | 默认输出后缀，默认 `_cropped` |
 | `-f, --force` | 覆盖已存在的输出文件 |
+| `--overwrite` | 裁剪结果直接写回原始 PDF（不生成副本，不可恢复） |
 | `--pdfcrop` | 指定 `pdfcrop` 可执行文件 |
 | `--timeout SECONDS` | 单个文件的超时时间，默认 `300` |
 | `-v, --verbose` | 打印 `pdfcrop` 的输出 |
 
-输出已存在且未指定 `-f` 时会跳过该文件；任意文件裁剪失败或跳过时，脚本以非零状态码退出，便于在批处理中判断结果。
+输出已存在且未指定 `-f` 时会跳过该文件；任意文件裁剪失败或跳过时，脚本以非零状态码退出，便于在批处理中判断结果。使用 `--overwrite` 时会替换原始文件本身（仅在结果校验通过后才原子替换，失败则原文件保持不变），不能与 `-o` / `-d` 同时使用。
 
 ### 手动创建虚拟环境
 
